@@ -1,0 +1,13 @@
+Project Alpha Plain Text Sample
+
+1. Overview
+This text fixture has simple paragraphs only.
+It should preserve line-based references for import review.
+
+2. Table-like data
+Field | Meaning | Required
+title | Source title | yes
+source_ref | File plus line reference | yes
+
+3. Ending
+The final paragraph checks chunk boundary handling.

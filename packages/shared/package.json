@@ -1,0 +1,15 @@
+{
+  "name": "@ai-mind-map/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest --run --config vitest.config.ts",
+    "test:contract": "node ../../scripts/check-quality-gate.mjs shared:test:contract",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  }
+}

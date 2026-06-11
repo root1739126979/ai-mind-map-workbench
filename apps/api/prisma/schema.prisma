@@ -1,0 +1,20 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Minimal Phase 0 smoke table used to verify that migrations can create
+/// application-owned schema objects. Prisma migration history itself is tracked
+/// in the internal _prisma_migrations table after migrate dev/deploy runs.
+model SchemaVersion {
+  id        Int      @id @default(1)
+  version   String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("schema_versions")
+}

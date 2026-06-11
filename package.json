@@ -1,0 +1,51 @@
+{
+  "name": "ai-mind-map-workbench",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Greenfield monorepo skeleton for the AI Mind Map Workbench.",
+  "type": "module",
+  "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "pnpm --filter @ai-mind-map/web dev",
+    "dev:api": "pnpm --filter @ai-mind-map/api dev",
+    "dev:worker": "pnpm --filter @ai-mind-map/api dev:worker",
+    "dev:infra": "docker compose -f infra/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml down",
+    "db:generate": "pnpm --filter @ai-mind-map/api db:generate",
+    "db:migrate": "pnpm --filter @ai-mind-map/api db:migrate",
+    "db:deploy": "pnpm --filter @ai-mind-map/api db:deploy",
+    "db:status": "pnpm --filter @ai-mind-map/api db:status",
+    "db:reset": "pnpm --filter @ai-mind-map/api db:reset",
+    "db:studio": "pnpm --filter @ai-mind-map/api db:studio",
+    "test": "node scripts/check-quality-gate.mjs test",
+    "test:unit": "vitest --run --workspace vitest.workspace.ts",
+    "test:integration": "node scripts/check-quality-gate.mjs test:integration",
+    "test:e2e": "node scripts/check-quality-gate.mjs test:e2e",
+    "test:e2e:run": "playwright test",
+    "test:contract": "node scripts/check-quality-gate.mjs test:contract",
+    "lint": "node scripts/check-quality-gate.mjs lint",
+    "lint:run": "eslint .",
+    "format": "node scripts/check-quality-gate.mjs format",
+    "format:write": "prettier --write .",
+    "format:check": "node scripts/check-quality-gate.mjs format:check",
+    "format:check:run": "prettier --check .",
+    "check": "node scripts/check-workspace.mjs && node scripts/check-database-config.mjs && node scripts/check-quality-gate.mjs check"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.44.0",
+    "@types/node": "^20.0.0",
+    "@vitejs/plugin-react": "^4.0.0",
+    "eslint": "^9.0.0",
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "globals": "^15.0.0",
+    "prettier": "^3.2.0",
+    "typescript": "^5.0.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^1.6.0"
+  }
+}
