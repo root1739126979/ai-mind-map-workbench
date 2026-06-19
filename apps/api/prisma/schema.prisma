@@ -30,15 +30,20 @@ model MindMap {
   updatedAt           DateTime  @updatedAt @map("updated_at")
   deletedAt           DateTime? @map("deleted_at")
 
-  branches          Branch[]
-  versions          Version[]
-  nodes             Node[]
-  chatThreads       ChatThread[]
-  modePreset        ModePreset? @relation(fields: [defaultModeId], references: [id], onDelete: SetNull)
-  treeEdges         TreeEdge[]
-  changeLogs        ChangeLog[]
+  branches            Branch[]
+  versions            Version[]
+  nodes               Node[]
+  chatThreads         ChatThread[]
+  agentRuns           AgentRun[]
+  documents           Document[]
+  sourceRefs          SourceRef[]
+  outboxEvents        OutboxEvent[]
+  vectorIndexEntries  VectorIndexEntry[]
+  modePreset          ModePreset?          @relation(fields: [defaultModeId], references: [id], onDelete: SetNull)
+  treeEdges           TreeEdge[]
+  changeLogs          ChangeLog[]
   candidateChangeSets CandidateChangeSet[]
-  currentMainBranch Branch?     @relation("MindMapCurrentMainBranch", fields: [id, currentMainBranchId], references: [mindMapId, id], onDelete: NoAction)
+  currentMainBranch   Branch?              @relation("MindMapCurrentMainBranch", fields: [id, currentMainBranchId], references: [mindMapId, id], onDelete: NoAction)
 
   @@unique([id, currentMainBranchId])
   @@index([deletedAt])
@@ -55,13 +60,14 @@ model Branch {
   updatedAt        DateTime  @updatedAt @map("updated_at")
   deletedAt        DateTime? @map("deleted_at")
 
-  mindMap           MindMap     @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
-  versions          Version[]
-  currentVersion    Version?    @relation("BranchCurrentVersion", fields: [mindMapId, id, currentVersionId], references: [mindMapId, branchId, id], onDelete: NoAction)
-  currentForMindMap MindMap?    @relation("MindMapCurrentMainBranch")
-  changeLogs        ChangeLog[]
+  mindMap             MindMap              @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  versions            Version[]
+  currentVersion      Version?             @relation("BranchCurrentVersion", fields: [mindMapId, id, currentVersionId], references: [mindMapId, branchId, id], onDelete: NoAction)
+  currentForMindMap   MindMap?             @relation("MindMapCurrentMainBranch")
+  changeLogs          ChangeLog[]
   candidateChangeSets CandidateChangeSet[]
-  chatThreads       ChatThread[]
+  chatThreads         ChatThread[]
+  agentRuns           AgentRun[]
 
   @@unique([mindMapId, id])
   @@unique([mindMapId, id, currentVersionId])
@@ -71,25 +77,26 @@ model Branch {
 }
 
 model Version {
-  id             String    @id @default(uuid()) @db.Uuid
-  mindMapId      String    @map("mind_map_id") @db.Uuid
-  branchId       String    @map("branch_id") @db.Uuid
-  sequence       Int
-  reason         String
-  createdBy      String?   @map("created_by")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
-  deletedAt      DateTime? @map("deleted_at")
+  id        String    @id @default(uuid()) @db.Uuid
+  mindMapId String    @map("mind_map_id") @db.Uuid
+  branchId  String    @map("branch_id") @db.Uuid
+  sequence  Int
+  reason    String
+  createdBy String?   @map("created_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
-  mindMap                 MindMap     @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
-  branch                  Branch      @relation(fields: [mindMapId, branchId], references: [mindMapId, id], onDelete: Cascade)
-  currentForBranch        Branch?     @relation("BranchCurrentVersion")
-  treeEdges               TreeEdge[]
-  baseForChangeLogs       ChangeLog[] @relation("ChangeLogBaseVersion")
-  newForChangeLogs        ChangeLog[] @relation("ChangeLogNewVersion")
-  snapshot                Snapshot?
-  candidateChangeSets     CandidateChangeSet[]
-  chatThreads             ChatThread[]
+  mindMap             MindMap              @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  branch              Branch               @relation(fields: [mindMapId, branchId], references: [mindMapId, id], onDelete: Cascade)
+  currentForBranch    Branch?              @relation("BranchCurrentVersion")
+  treeEdges           TreeEdge[]
+  baseForChangeLogs   ChangeLog[]          @relation("ChangeLogBaseVersion")
+  newForChangeLogs    ChangeLog[]          @relation("ChangeLogNewVersion")
+  snapshot            Snapshot?
+  candidateChangeSets CandidateChangeSet[]
+  chatThreads         ChatThread[]
+  agentRuns           AgentRun[]
 
   @@unique([branchId, sequence])
   @@unique([mindMapId, id])
@@ -114,10 +121,12 @@ model Node {
   updatedAt      DateTime  @updatedAt @map("updated_at")
   deletedAt      DateTime? @map("deleted_at")
 
-  mindMap     MindMap    @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
-  parentEdges TreeEdge[] @relation("TreeEdgeParentNode")
-  childEdges  TreeEdge[] @relation("TreeEdgeChildNode")
+  mindMap     MindMap      @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  parentEdges TreeEdge[]   @relation("TreeEdgeParentNode")
+  childEdges  TreeEdge[]   @relation("TreeEdgeChildNode")
   chatThreads ChatThread[]
+  agentRuns   AgentRun[]
+  sourceRefs  SourceRef[]
 
   @@unique([mindMapId, id])
   @@index([mindMapId])
@@ -163,10 +172,10 @@ model ChangeLog {
   updatedAt      DateTime  @updatedAt @map("updated_at")
   deletedAt      DateTime? @map("deleted_at")
 
-  mindMap     MindMap @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
-  branch      Branch  @relation(fields: [mindMapId, branchId], references: [mindMapId, id], onDelete: Cascade)
-  baseVersion Version @relation("ChangeLogBaseVersion", fields: [mindMapId, branchId, baseVersionId], references: [mindMapId, branchId, id], onDelete: Restrict)
-  newVersion  Version @relation("ChangeLogNewVersion", fields: [mindMapId, branchId, newVersionId], references: [mindMapId, branchId, id], onDelete: Restrict)
+  mindMap             MindMap              @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  branch              Branch               @relation(fields: [mindMapId, branchId], references: [mindMapId, id], onDelete: Cascade)
+  baseVersion         Version              @relation("ChangeLogBaseVersion", fields: [mindMapId, branchId, baseVersionId], references: [mindMapId, branchId, id], onDelete: Restrict)
+  newVersion          Version              @relation("ChangeLogNewVersion", fields: [mindMapId, branchId, newVersionId], references: [mindMapId, branchId, id], onDelete: Restrict)
   candidateOperations CandidateOperation[]
 
   @@unique([branchId, idempotencyKey])
@@ -207,12 +216,13 @@ model CandidateChangeSet {
   updatedAt      DateTime  @updatedAt @map("updated_at")
   deletedAt      DateTime? @map("deleted_at")
 
-  mindMap      MindMap               @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
-  branch       Branch                @relation(fields: [mindMapId, branchId], references: [mindMapId, id], onDelete: Cascade)
-  baseVersion  Version               @relation(fields: [mindMapId, branchId, baseVersionId], references: [mindMapId, branchId, id], onDelete: Restrict)
-  supersededBy CandidateChangeSet?    @relation("CandidateSupersede", fields: [supersededById], references: [id], onDelete: SetNull)
-  supersedes    CandidateChangeSet[]   @relation("CandidateSupersede")
-  operations    CandidateOperation[]
+  mindMap      MindMap              @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  branch       Branch               @relation(fields: [mindMapId, branchId], references: [mindMapId, id], onDelete: Cascade)
+  baseVersion  Version              @relation(fields: [mindMapId, branchId, baseVersionId], references: [mindMapId, branchId, id], onDelete: Restrict)
+  supersededBy CandidateChangeSet?  @relation("CandidateSupersede", fields: [supersededById], references: [id], onDelete: SetNull)
+  supersedes   CandidateChangeSet[] @relation("CandidateSupersede")
+  operations   CandidateOperation[]
+  agentRuns    AgentRun[]
 
   @@index([mindMapId])
   @@index([branchId])
@@ -264,6 +274,7 @@ model ModePreset {
   mindMaps      MindMap[]
   agentProfiles AgentProfile[]
   chatThreads   ChatThread[]
+  agentRuns     AgentRun[]
 
   @@index([deletedAt])
   @@map("mode_presets")
@@ -285,8 +296,9 @@ model AgentProfile {
   updatedAt           DateTime  @updatedAt @map("updated_at")
   deletedAt           DateTime? @map("deleted_at")
 
-  modePreset  ModePreset    @relation(fields: [modePresetId], references: [id], onDelete: Cascade)
+  modePreset   ModePreset    @relation(fields: [modePresetId], references: [id], onDelete: Cascade)
   chatMessages ChatMessage[]
+  agentRuns    AgentRun[]
 
   @@index([modePresetId])
   @@index([deletedAt])
@@ -311,6 +323,7 @@ model ChatThread {
   node       Node          @relation(fields: [mindMapId, nodeId], references: [mindMapId, id], onDelete: Restrict)
   modePreset ModePreset    @relation(fields: [modePresetId], references: [id], onDelete: Restrict)
   messages   ChatMessage[]
+  agentRuns  AgentRun[]
 
   @@unique([mindMapId, branchId, versionId, nodeId])
   @@index([mindMapId])
@@ -332,11 +345,183 @@ model ChatMessage {
   updatedAt    DateTime  @updatedAt @map("updated_at")
   deletedAt    DateTime? @map("deleted_at")
 
-  chatThread ChatThread    @relation(fields: [chatThreadId], references: [id], onDelete: Cascade)
-  agent      AgentProfile? @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  chatThread         ChatThread    @relation(fields: [chatThreadId], references: [id], onDelete: Cascade)
+  agent              AgentProfile? @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  userAgentRuns      AgentRun[]    @relation("AgentRunUserMessage")
+  assistantAgentRuns AgentRun[]    @relation("AgentRunAssistantMessage")
+  sourceRefs         SourceRef[]
 
   @@index([chatThreadId])
   @@index([agentId])
   @@index([deletedAt])
   @@map("chat_messages")
+}
+
+model Document {
+  id               String    @id @default(uuid()) @db.Uuid
+  mindMapId        String    @map("mind_map_id") @db.Uuid
+  originalFileName String    @map("original_file_name")
+  mimeType         String    @map("mime_type")
+  sizeBytes        Int       @map("size_bytes")
+  storageUri       String    @map("storage_uri")
+  contentHash      String    @map("content_hash")
+  status           String    @default("uploading")
+  errorMessage     String?   @map("error_message")
+  metadata         Json      @default("{}")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  mindMap MindMap         @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  chunks  DocumentChunk[]
+
+  @@index([mindMapId])
+  @@index([contentHash])
+  @@index([status])
+  @@index([deletedAt])
+  @@map("documents")
+}
+
+model DocumentChunk {
+  id          String    @id @default(uuid()) @db.Uuid
+  documentId  String    @map("document_id") @db.Uuid
+  sequence    Int
+  titlePath   String[]  @default([]) @map("title_path")
+  content     String
+  location    Json      @default("{}")
+  contentHash String    @map("content_hash")
+  metadata    Json      @default("{}")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  document  Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  sourceRefs SourceRef[]
+
+  @@unique([documentId, sequence])
+  @@index([documentId])
+  @@index([contentHash])
+  @@index([deletedAt])
+  @@map("document_chunks")
+}
+
+model SourceRef {
+  id              String    @id @default(uuid()) @db.Uuid
+  mindMapId       String    @map("mind_map_id") @db.Uuid
+  nodeId          String    @map("node_id") @db.Uuid
+  documentChunkId String    @map("document_chunk_id") @db.Uuid
+  chatMessageId   String?   @map("chat_message_id") @db.Uuid
+  sourceNodeId    String?   @map("source_node_id") @db.Uuid
+  quoteRange      Json      @default("{}") @map("quote_range")
+  refType         String    @map("ref_type")
+  confidence      Float
+  reason          String
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  mindMap       MindMap       @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  node          Node          @relation(fields: [mindMapId, nodeId], references: [mindMapId, id], onDelete: Cascade)
+  documentChunk DocumentChunk @relation(fields: [documentChunkId], references: [id], onDelete: Restrict)
+  chatMessage   ChatMessage?  @relation(fields: [chatMessageId], references: [id], onDelete: SetNull)
+
+  @@index([mindMapId])
+  @@index([nodeId])
+  @@index([documentChunkId])
+  @@index([chatMessageId])
+  @@index([deletedAt])
+  @@map("source_refs")
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  mindMapId   String?   @map("mind_map_id") @db.Uuid
+  eventType   String    @map("event_type")
+  payload     Json
+  status      String    @default("pending")
+  retryCount  Int       @default(0) @map("retry_count")
+  errorMessage String?  @map("error_message")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  mindMap MindMap? @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+
+  @@index([mindMapId])
+  @@index([eventType])
+  @@index([status])
+  @@index([deletedAt])
+  @@map("outbox_events")
+}
+
+model VectorIndexEntry {
+  id          String    @id @default(uuid()) @db.Uuid
+  mindMapId   String?   @map("mind_map_id") @db.Uuid
+  subjectType String    @map("subject_type")
+  subjectId   String    @map("subject_id")
+  vector       Json
+  metadata     Json      @default("{}")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  mindMap MindMap? @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+
+  @@unique([subjectType, subjectId])
+  @@index([mindMapId])
+  @@index([subjectType])
+  @@index([deletedAt])
+  @@map("vector_index_entries")
+}
+
+model AgentRun {
+  id                    String    @id @default(uuid()) @db.Uuid
+  agentId               String    @map("agent_id")
+  modePresetId          String    @map("mode_preset_id")
+  mindMapId             String    @map("mind_map_id") @db.Uuid
+  branchId              String    @map("branch_id") @db.Uuid
+  versionId             String    @map("version_id") @db.Uuid
+  nodeId                String    @map("node_id") @db.Uuid
+  chatThreadId          String    @map("chat_thread_id") @db.Uuid
+  userMessageId         String    @map("user_message_id") @db.Uuid
+  assistantMessageId    String?   @map("assistant_message_id") @db.Uuid
+  candidateChangeSetId  String?   @map("candidate_change_set_id") @db.Uuid
+  runtimeType           String    @map("runtime_type")
+  status                String    @default("running")
+  contextPackageSummary Json      @default("{}") @map("context_package_summary")
+  contextPackageHash    String    @map("context_package_hash")
+  rawOutput             String?   @map("raw_output")
+  parseStatus           String    @default("pending") @map("parse_status")
+  schemaErrors          Json      @default("[]") @map("schema_errors")
+  errorCode             String?   @map("error_code")
+  durationMs            Int?      @map("duration_ms")
+  usage                 Json      @default("{}")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  deletedAt             DateTime? @map("deleted_at")
+
+  agent              AgentProfile        @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  modePreset         ModePreset          @relation(fields: [modePresetId], references: [id], onDelete: Restrict)
+  mindMap            MindMap             @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  branch             Branch              @relation(fields: [mindMapId, branchId], references: [mindMapId, id], onDelete: Cascade)
+  version            Version             @relation(fields: [mindMapId, branchId, versionId], references: [mindMapId, branchId, id], onDelete: Restrict)
+  node               Node                @relation(fields: [mindMapId, nodeId], references: [mindMapId, id], onDelete: Restrict)
+  chatThread         ChatThread          @relation(fields: [chatThreadId], references: [id], onDelete: Cascade)
+  userMessage        ChatMessage         @relation("AgentRunUserMessage", fields: [userMessageId], references: [id], onDelete: Restrict)
+  assistantMessage   ChatMessage?        @relation("AgentRunAssistantMessage", fields: [assistantMessageId], references: [id], onDelete: SetNull)
+  candidateChangeSet CandidateChangeSet? @relation(fields: [candidateChangeSetId], references: [id], onDelete: SetNull)
+
+  @@index([agentId])
+  @@index([modePresetId])
+  @@index([mindMapId])
+  @@index([branchId])
+  @@index([versionId])
+  @@index([nodeId])
+  @@index([chatThreadId])
+  @@index([userMessageId])
+  @@index([assistantMessageId])
+  @@index([candidateChangeSetId])
+  @@index([status])
+  @@index([deletedAt])
+  @@map("agent_runs")
 }
