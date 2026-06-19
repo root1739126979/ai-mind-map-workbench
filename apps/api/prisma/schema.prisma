@@ -37,8 +37,11 @@ model MindMap {
   agentRuns           AgentRun[]
   documents           Document[]
   sourceRefs          SourceRef[]
+  exportRecords       ExportRecord[]
+  shareLinks          ShareLink[]
   outboxEvents        OutboxEvent[]
   vectorIndexEntries  VectorIndexEntry[]
+  tasks               Task[]
   modePreset          ModePreset?          @relation(fields: [defaultModeId], references: [id], onDelete: SetNull)
   treeEdges           TreeEdge[]
   changeLogs          ChangeLog[]
@@ -97,6 +100,8 @@ model Version {
   candidateChangeSets CandidateChangeSet[]
   chatThreads         ChatThread[]
   agentRuns           AgentRun[]
+  exportRecords       ExportRecord[]
+  shareLinks          ShareLink[]
 
   @@unique([branchId, sequence])
   @@unique([mindMapId, id])
@@ -433,6 +438,56 @@ model SourceRef {
   @@map("source_refs")
 }
 
+model ExportRecord {
+  id              String    @id @default(uuid()) @db.Uuid
+  mindMapId       String    @map("mind_map_id") @db.Uuid
+  versionId       String    @map("version_id") @db.Uuid
+  scopeType       String    @map("scope_type")
+  scopePayload    Json      @map("scope_payload")
+  template        String
+  contentHash     String    @map("content_hash")
+  storageUri      String?   @map("storage_uri")
+  inlineContent   String?   @map("inline_content")
+  createdByUserId String?   @map("created_by_user_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  mindMap MindMap @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  version Version @relation(fields: [mindMapId, versionId], references: [mindMapId, id], onDelete: Restrict)
+  shareLinks ShareLink[]
+
+  @@index([mindMapId])
+  @@index([versionId])
+  @@index([contentHash])
+  @@index([deletedAt])
+  @@map("export_records")
+}
+
+model ShareLink {
+  id             String    @id @default(uuid()) @db.Uuid
+  tokenHash      String    @unique @map("token_hash")
+  mindMapId      String    @map("mind_map_id") @db.Uuid
+  versionId      String?   @map("version_id") @db.Uuid
+  exportRecordId String?   @map("export_record_id") @db.Uuid
+  expiresAt      DateTime? @map("expires_at")
+  passwordHash   String?   @map("password_hash")
+  scopePayload   Json      @default("{}") @map("scope_payload")
+  accessCount    Int       @default(0) @map("access_count")
+  revokedAt      DateTime? @map("revoked_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  mindMap      MindMap       @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  version      Version?      @relation(fields: [mindMapId, versionId], references: [mindMapId, id], onDelete: Restrict)
+  exportRecord ExportRecord? @relation(fields: [exportRecordId], references: [id], onDelete: Restrict)
+
+  @@index([mindMapId])
+  @@index([versionId])
+  @@index([exportRecordId])
+  @@index([deletedAt])
+  @@map("share_links")
+}
+
 model OutboxEvent {
   id          String    @id @default(uuid()) @db.Uuid
   mindMapId   String?   @map("mind_map_id") @db.Uuid
@@ -510,6 +565,7 @@ model AgentRun {
   userMessage        ChatMessage         @relation("AgentRunUserMessage", fields: [userMessageId], references: [id], onDelete: Restrict)
   assistantMessage   ChatMessage?        @relation("AgentRunAssistantMessage", fields: [assistantMessageId], references: [id], onDelete: SetNull)
   candidateChangeSet CandidateChangeSet? @relation(fields: [candidateChangeSetId], references: [id], onDelete: SetNull)
+  tasks              Task[]
 
   @@index([agentId])
   @@index([modePresetId])
@@ -524,4 +580,36 @@ model AgentRun {
   @@index([status])
   @@index([deletedAt])
   @@map("agent_runs")
+}
+
+model Task {
+  id                String    @id @default(uuid()) @db.Uuid
+  type              String
+  status            String    @default("pending")
+  progress          Int       @default(0)
+  parentTaskId      String?   @map("parent_task_id") @db.Uuid
+  agentRunId        String?   @map("agent_run_id") @db.Uuid
+  mindMapId         String?   @map("mind_map_id") @db.Uuid
+  createdByUserId   String?   @map("created_by_user_id")
+  timeoutAt         DateTime? @map("timeout_at")
+  cancelRequestedAt DateTime? @map("cancel_requested_at")
+  errorCode         String?   @map("error_code")
+  errorSummary      String?   @map("error_summary")
+  logUri            String?   @map("log_uri")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  deletedAt         DateTime? @map("deleted_at")
+
+  parent   Task?     @relation("TaskHierarchy", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  children Task[]    @relation("TaskHierarchy")
+  agentRun AgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  mindMap  MindMap?  @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([type])
+  @@index([agentRunId])
+  @@index([mindMapId])
+  @@index([parentTaskId])
+  @@index([deletedAt])
+  @@map("tasks")
 }

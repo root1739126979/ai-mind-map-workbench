@@ -161,6 +161,28 @@ for (const relativePath of [
   'apps/api/tests/domain/candidate-edit-operation-service.test.ts',
   'apps/api/tests/api/phase-1-manual-flow.test.ts',
   'apps/api/tests/api/phase-2-candidate-flow.test.ts',
+  'apps/api/prisma/migrations/20260620050000_phase_5_export_records/migration.sql',
+  'apps/api/prisma/migrations/20260620051000_phase_5_share_links/migration.sql',
+  'apps/api/src/modules/permissions/permission-gate.ts',
+  'apps/api/src/modules/versions/read-version-state.ts',
+  'apps/api/src/modules/exports/export-record.ts',
+  'apps/api/src/modules/exports/markdown-exporter.ts',
+  'apps/api/src/modules/exports/create-export-task.ts',
+  'apps/api/src/modules/share-links/share-link.ts',
+  'apps/api/src/modules/share-links/access-share-link.ts',
+  'apps/api/src/modules/consistency-check/consistency-check-task.ts',
+  'apps/api/src/modules/branches/branch-compare.ts',
+  'apps/api/tests/modules/permissions/permission-gate.test.ts',
+  'apps/api/tests/modules/versions/read-version-state.test.ts',
+  'apps/api/tests/modules/exports/export-record.test.ts',
+  'apps/api/tests/modules/exports/markdown-exporter.test.ts',
+  'apps/api/tests/modules/share-links/share-link.test.ts',
+  'apps/api/tests/e2e/export-markdown.test.ts',
+  'apps/api/tests/e2e/share-link-readonly.test.ts',
+  'apps/api/tests/e2e/branch-compare-share.test.ts',
+  'apps/api/tests/integration/consistency-check.test.ts',
+  'docs/superpowers/operations/backup-and-restore.md',
+  'scripts/check-backup-boundary.mjs',
 ]) {
   requirePath(relativePath);
 }
@@ -192,11 +214,34 @@ const prismaSchema = requirePath('apps/api/prisma/schema.prisma');
 for (const modelName of ['MindMap', 'Branch', 'Version', 'Node', 'TreeEdge', 'ChangeLog', 'Snapshot', 'CandidateChangeSet', 'CandidateOperation']) {
   requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, `model ${modelName}`);
 }
+for (const modelName of ['Document', 'DocumentChunk', 'SourceRef', 'ExportRecord', 'ShareLink', 'VectorIndexEntry']) {
+  requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, `model ${modelName}`);
+}
+requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'exportRecords');
+requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'shareLinks');
 requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'idempotencyKey');
+
 requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'currentVersionId');
 requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'contentHash');
 requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'supersededById');
 requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'appliedChangeLogId');
+
+const permissionGate = requirePath('apps/api/src/modules/permissions/permission-gate.ts');
+for (const action of ['agent.invoke', 'managed_cli.execute', 'candidate.apply', 'graph.edit', 'export.markdown', 'share.access', 'source_ref.view', 'document.view_original', 'task_log.view']) {
+  requireIncludes('apps/api/src/modules/permissions/permission-gate.ts', permissionGate, action);
+}
+
+for (const phase5Fragment of [
+  ['apps/api/src/modules/versions/read-version-state.ts', 'readVersionState'],
+  ['apps/api/src/modules/exports/export-record.ts', 'createExportRecord'],
+  ['apps/api/src/modules/exports/markdown-exporter.ts', 'createMarkdownExport'],
+  ['apps/api/src/modules/share-links/access-share-link.ts', 'accessShareLink'],
+  ['apps/api/src/modules/consistency-check/consistency-check-task.ts', 'runConsistencyCheck'],
+  ['docs/superpowers/operations/backup-and-restore.md', 'Restore Sequence'],
+]) {
+  const [relativePath, expectedFragment] = phase5Fragment;
+  requireIncludes(relativePath, requirePath(relativePath), expectedFragment);
+}
 
 const phase1Api = requirePath('apps/api/src/api/index.ts');
 for (const routeFragment of ['createPhase1ApiHandler', 'createRootNode', 'editNode', 'moveNode', 'createCandidateChangeSet', 'previewCandidateChangeSet', 'applyCandidateChangeSet']) {
@@ -271,5 +316,5 @@ if (failures.length > 0) {
 }
 
 const checkedFiles = sourceFiles.length;
-console.log(`Phase 0 + Phase 1 + Phase 2 quality gate passed in mode "${mode}" (${checkedFiles} source/config files checked).`);
+console.log(`Phase 0 through Phase 5 quality gate passed in mode "${mode}" (${checkedFiles} source/config files checked).`);
 console.log('Tool-backed scripts are configured; run pnpm install before invoking Vitest, ESLint, Prettier, or Playwright directly.');
