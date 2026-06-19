@@ -1,6 +1,6 @@
 # AI Mind Map Workbench
 
-Greenfield TypeScript monorepo for the AI Mind Map Workbench. Phase 0 establishes the stable project skeleton and local development foundations. Business behavior, tests, lint rules, and production runtime wiring will be filled in by later tasks.
+Greenfield TypeScript monorepo for the AI Mind Map Workbench. Phase 0 establishes the stable project skeleton and local development foundations. Phase 1 adds the first official mind-map versioning loop.
 
 ## Tech stack baseline
 
@@ -149,6 +149,17 @@ Additional database helpers:
 pnpm db:studio   # open Prisma Studio
 pnpm check       # static workspace + database configuration checks
 ```
+
+## Phase 1 domain versioning status
+
+Phase 1 now adds the first official-data loop on top of the Phase 0 skeleton:
+
+- Prisma schema and migration define `MindMap`, `Branch`, `Version`, `Node`, `TreeEdge`, `ChangeLog`, and `Snapshot` as the PostgreSQL source of truth.
+- Domain services support creating a mind map with its main branch and initial version, creating a root node, editing a node, moving a node, versioned mutation idempotency, base-version conflict detection, graph cycle validation, snapshots, and a Prisma repository adapter.
+- Minimal API routes are available through the framework-free handler in `apps/api/src/api/index.ts`: `POST /mind-maps`, `POST /mind-maps/:mindMapId/branches/:branchId/root-node`, `PATCH /mind-maps/:mindMapId/branches/:branchId/nodes/:nodeId`, and `POST /mind-maps/:mindMapId/branches/:branchId/nodes/:nodeId/move`.
+- Installed-dependency validation currently passes with `pnpm --filter @ai-mind-map/api test` for the Phase 1 domain/API unit tests.
+
+Still out of scope for Phase 1: `CandidateChangeSet` partial candidate application, AI Runtime / cc-switch execution, document import, `DocumentChunk` / `SourceRef` / embedding search, export/share/permission recovery UI, and Managed CLI Runtime.
 
 ## Test and quality entries
 

@@ -18,3 +18,166 @@ model SchemaVersion {
 
   @@map("schema_versions")
 }
+
+model MindMap {
+  id                  String    @id @default(uuid()) @db.Uuid
+  title               String
+  defaultModeId       String?   @map("default_mode_id")
+  currentMainBranchId String?   @unique @map("current_main_branch_id") @db.Uuid
+  settings            Json      @default("{}")
+  createdBy           String?   @map("created_by")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  deletedAt           DateTime? @map("deleted_at")
+
+  branches          Branch[]
+  versions          Version[]
+  nodes             Node[]
+  treeEdges         TreeEdge[]
+  changeLogs        ChangeLog[]
+  currentMainBranch Branch?     @relation("MindMapCurrentMainBranch", fields: [id, currentMainBranchId], references: [mindMapId, id], onDelete: NoAction)
+
+  @@index([deletedAt])
+  @@map("mind_maps")
+}
+
+model Branch {
+  id               String    @id @default(uuid()) @db.Uuid
+  mindMapId        String    @map("mind_map_id") @db.Uuid
+  name             String
+  currentVersionId String?   @unique @map("current_version_id") @db.Uuid
+  status           String    @default("active")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  mindMap           MindMap     @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  versions          Version[]
+  currentVersion    Version?    @relation("BranchCurrentVersion", fields: [mindMapId, id, currentVersionId], references: [mindMapId, branchId, id], onDelete: NoAction)
+  currentForMindMap MindMap?    @relation("MindMapCurrentMainBranch")
+  changeLogs        ChangeLog[]
+
+  @@unique([mindMapId, id])
+  @@index([mindMapId])
+  @@index([deletedAt])
+  @@map("branches")
+}
+
+model Version {
+  id             String    @id @default(uuid()) @db.Uuid
+  mindMapId      String    @map("mind_map_id") @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  sequence       Int
+  reason         String
+  createdBy      String?   @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  mindMap                 MindMap     @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  branch                  Branch      @relation(fields: [mindMapId, branchId], references: [mindMapId, id], onDelete: Cascade)
+  currentForBranch        Branch?     @relation("BranchCurrentVersion")
+  treeEdges               TreeEdge[]
+  baseForChangeLogs       ChangeLog[] @relation("ChangeLogBaseVersion")
+  newForChangeLogs        ChangeLog[] @relation("ChangeLogNewVersion")
+  snapshot                Snapshot?
+
+  @@unique([branchId, sequence])
+  @@unique([mindMapId, id])
+  @@unique([mindMapId, branchId, id])
+  @@index([mindMapId])
+  @@index([deletedAt])
+  @@map("versions")
+}
+
+model Node {
+  id             String    @id @default(uuid()) @db.Uuid
+  mindMapId      String    @map("mind_map_id") @db.Uuid
+  title          String
+  summary        String?
+  body           String?
+  aiSummary      String?   @map("ai_summary")
+  type           String    @default("topic")
+  status         String    @default("active")
+  tags           String[]  @default([])
+  modeOverrideId String?   @map("mode_override_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  mindMap     MindMap    @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  parentEdges TreeEdge[] @relation("TreeEdgeParentNode")
+  childEdges  TreeEdge[] @relation("TreeEdgeChildNode")
+
+  @@unique([mindMapId, id])
+  @@index([mindMapId])
+  @@index([deletedAt])
+  @@map("nodes")
+}
+
+model TreeEdge {
+  id           String    @id @default(uuid()) @db.Uuid
+  mindMapId    String    @map("mind_map_id") @db.Uuid
+  versionId    String    @map("version_id") @db.Uuid
+  parentNodeId String?   @map("parent_node_id") @db.Uuid
+  childNodeId  String    @map("child_node_id") @db.Uuid
+  sortOrder    Int       @default(0) @map("sort_order")
+  status       String    @default("active")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  mindMap    MindMap @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  version    Version @relation(fields: [mindMapId, versionId], references: [mindMapId, id], onDelete: Cascade)
+  parentNode Node?   @relation("TreeEdgeParentNode", fields: [mindMapId, parentNodeId], references: [mindMapId, id], onDelete: Restrict)
+  childNode  Node    @relation("TreeEdgeChildNode", fields: [mindMapId, childNodeId], references: [mindMapId, id], onDelete: Restrict)
+
+  @@unique([versionId, childNodeId])
+  @@index([mindMapId])
+  @@index([parentNodeId])
+  @@index([childNodeId])
+  @@index([deletedAt])
+  @@map("tree_edges")
+}
+
+model ChangeLog {
+  id             String    @id @default(uuid()) @db.Uuid
+  mindMapId      String    @map("mind_map_id") @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  baseVersionId  String    @map("base_version_id") @db.Uuid
+  newVersionId   String    @map("new_version_id") @db.Uuid
+  source         String
+  operations     Json
+  idempotencyKey String    @map("idempotency_key")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  mindMap     MindMap @relation(fields: [mindMapId], references: [id], onDelete: Cascade)
+  branch      Branch  @relation(fields: [mindMapId, branchId], references: [mindMapId, id], onDelete: Cascade)
+  baseVersion Version @relation("ChangeLogBaseVersion", fields: [mindMapId, branchId, baseVersionId], references: [mindMapId, branchId, id], onDelete: Restrict)
+  newVersion  Version @relation("ChangeLogNewVersion", fields: [mindMapId, branchId, newVersionId], references: [mindMapId, branchId, id], onDelete: Restrict)
+
+  @@unique([branchId, idempotencyKey])
+  @@index([mindMapId])
+  @@index([baseVersionId])
+  @@index([newVersionId])
+  @@index([deletedAt])
+  @@map("change_logs")
+}
+
+model Snapshot {
+  id          String    @id @default(uuid()) @db.Uuid
+  versionId   String    @unique @map("version_id") @db.Uuid
+  graphState  Json      @map("graph_state")
+  contentHash String    @map("content_hash")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  version Version @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([contentHash])
+  @@index([deletedAt])
+  @@map("snapshots")
+}
