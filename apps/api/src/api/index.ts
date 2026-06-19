@@ -1,4 +1,12 @@
 import type {
+  ApplyCandidateChangeSetInput,
+  ApplyCandidateOperationsInput,
+  CandidateApplyResult,
+  CandidateChangeSetWithOperations,
+  CandidateOperationPayload,
+  CandidateOperationRecord,
+  CandidatePreviewResult,
+  CreateCandidateChangeSetInput,
   CreateMindMapInput,
   CreateRootNodeInput,
   EditNodeInput,
@@ -24,6 +32,13 @@ export interface Phase1ApiServices {
   readonly createRootNode: (input: CreateRootNodeInput) => Promise<NodeMutationResult>;
   readonly editNode: (input: EditNodeInput) => Promise<NodeMutationResult>;
   readonly moveNode: (input: MoveNodeInput) => Promise<NodeMutationResult>;
+  readonly createCandidateChangeSet: (input: CreateCandidateChangeSetInput) => Promise<CandidateChangeSetWithOperations>;
+  readonly getCandidateChangeSet: (id: string) => Promise<CandidateChangeSetWithOperations | null>;
+  readonly previewCandidateChangeSet: (id: string) => Promise<CandidatePreviewResult>;
+  readonly applyCandidateChangeSet: (input: ApplyCandidateChangeSetInput) => Promise<CandidateApplyResult>;
+  readonly applyCandidateOperations: (input: ApplyCandidateOperationsInput) => Promise<CandidateApplyResult>;
+  readonly rejectCandidateChangeSet: (id: string) => Promise<CandidateChangeSetWithOperations>;
+  readonly editCandidateOperation: (input: { readonly candidateChangeSetId: string; readonly candidateOperationId: string; readonly payload: CandidateOperationPayload; readonly editedBy?: string }) => Promise<CandidateOperationRecord>;
 }
 
 export interface ApiHandlerRequest {
@@ -49,6 +64,67 @@ export function createPhase1ApiHandler(services: Phase1ApiServices): Phase1ApiHa
         return {
           status: 201,
           body: await services.createMindMap(readBody<CreateMindMapInput>(request.body)),
+        };
+      }
+
+      if (request.method === 'POST' && matches(segments, ['candidate-change-sets'])) {
+        return {
+          status: 201,
+          body: await services.createCandidateChangeSet(readBody<CreateCandidateChangeSetInput>(request.body)),
+        };
+      }
+
+      if (segments[0] === 'candidate-change-sets' && segments[1]) {
+        const candidateChangeSetId = segments[1];
+        if (request.method === 'GET' && segments.length === 2) {
+          const candidate = await services.getCandidateChangeSet(candidateChangeSetId);
+          if (!candidate) {
+            throw new AppError({ code: 'validation_error', message: `Candidate change set not found: ${candidateChangeSetId}` });
+          }
+          return { status: 200, body: candidate };
+        }
+
+        if (request.method === 'POST' && segments.length === 3 && segments[2] === 'preview') {
+          return { status: 200, body: await services.previewCandidateChangeSet(candidateChangeSetId) };
+        }
+
+        if (request.method === 'POST' && segments.length === 3 && segments[2] === 'apply') {
+          return {
+            status: 200,
+            body: await services.applyCandidateChangeSet({
+              ...readBody<Omit<ApplyCandidateChangeSetInput, 'candidateChangeSetId'>>(request.body),
+              candidateChangeSetId,
+            }),
+          };
+        }
+
+        if (request.method === 'POST' && segments.length === 3 && segments[2] === 'apply-operations') {
+          return {
+            status: 200,
+            body: await services.applyCandidateOperations({
+              ...readBody<Omit<ApplyCandidateOperationsInput, 'candidateChangeSetId'>>(request.body),
+              candidateChangeSetId,
+            }),
+          };
+        }
+
+        if (request.method === 'POST' && segments.length === 3 && segments[2] === 'reject') {
+          return { status: 200, body: await services.rejectCandidateChangeSet(candidateChangeSetId) };
+        }
+      }
+
+      if (request.method === 'PATCH' && segments.length === 2 && segments[0] === 'candidate-operations') {
+        const body = readBody<{ readonly candidateChangeSetId: string; readonly payload: CandidateOperationPayload; readonly editedBy?: string }>(
+          request.body,
+        );
+        return {
+          status: 200,
+          body: await services.editCandidateOperation({
+            candidateOperationId: segments[1],
+            candidateChangeSetId: body.candidateChangeSetId,
+            payload: body.payload,
+            editedBy: body.editedBy,
+          }),
         };
       }
 

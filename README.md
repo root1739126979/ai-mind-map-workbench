@@ -1,6 +1,6 @@
 # AI Mind Map Workbench
 
-Greenfield TypeScript monorepo for the AI Mind Map Workbench. Phase 0 establishes the stable project skeleton and local development foundations. Phase 1 adds the first official mind-map versioning loop.
+Greenfield TypeScript monorepo for the AI Mind Map Workbench. Phase 0 established the stable project skeleton, Phase 1 added official mind-map versioning, and Phase 2 adds the candidate change gate for reviewing AI/runtime suggestions before they become official facts.
 
 ## Tech stack baseline
 
@@ -159,7 +159,17 @@ Phase 1 now adds the first official-data loop on top of the Phase 0 skeleton:
 - Minimal API routes are available through the framework-free handler in `apps/api/src/api/index.ts`: `POST /mind-maps`, `POST /mind-maps/:mindMapId/branches/:branchId/root-node`, `PATCH /mind-maps/:mindMapId/branches/:branchId/nodes/:nodeId`, and `POST /mind-maps/:mindMapId/branches/:branchId/nodes/:nodeId/move`.
 - Installed-dependency validation currently passes with `pnpm --filter @ai-mind-map/api test` for the Phase 1 domain/API unit tests.
 
-Still out of scope for Phase 1: `CandidateChangeSet` partial candidate application, AI Runtime / cc-switch execution, document import, `DocumentChunk` / `SourceRef` / embedding search, export/share/permission recovery UI, and Managed CLI Runtime.
+## Phase 2 candidate change gate status
+
+Phase 2 adds the review gate for proposed graph changes before they update official versions:
+
+- Prisma schema and migration define `CandidateChangeSet` and `CandidateOperation`, including pending/applied/partially-applied/rejected/superseded status fields, operation payload JSON, supersession links, and applied `ChangeLog` links.
+- Domain services validate candidate operation payloads, enforce state transitions, create candidate sets, preview in-memory diffs, edit pending operations, reject/supersede candidates, and apply full or selected operations through the versioned mutation transaction boundary.
+- Candidate apply writes official `ChangeLog` rows with `candidate_change_set` source and updates candidate/operation status in the same repository transaction.
+- Minimal API routes are available through `apps/api/src/api/index.ts`: `POST /candidate-change-sets`, `GET /candidate-change-sets/:id`, `POST /candidate-change-sets/:id/preview`, `POST /candidate-change-sets/:id/apply`, `POST /candidate-change-sets/:id/apply-operations`, `POST /candidate-change-sets/:id/reject`, and `PATCH /candidate-operations/:id`.
+- Installed-dependency validation covers Phase 2 domain/API unit tests via `pnpm --filter @ai-mind-map/api test`.
+
+Still out of scope after Phase 2: AI Runtime / cc-switch execution, document import, `DocumentChunk` / `SourceRef` / embedding search, export/share/permission recovery UI, and Managed CLI Runtime.
 
 ## Test and quality entries
 

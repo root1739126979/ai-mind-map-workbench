@@ -127,6 +127,7 @@ for (const relativePath of [
   'packages/shared/tests/unit/metadata.test.ts',
   'apps/api/prisma/schema.prisma',
   'apps/api/prisma/migrations/20260612000000_phase_1_domain_versioning/migration.sql',
+  'apps/api/prisma/migrations/20260612010000_phase_2_candidate_change_gate/migration.sql',
   'apps/api/src/domain/operations.ts',
   'apps/api/src/domain/graph-validator.ts',
   'apps/api/src/domain/mind-map-service.ts',
@@ -135,6 +136,11 @@ for (const relativePath of [
   'apps/api/src/domain/graph-service.ts',
   'apps/api/src/domain/snapshot-service.ts',
   'apps/api/src/domain/prisma-domain-repository.ts',
+  'apps/api/src/domain/candidate-operation-schema.ts',
+  'apps/api/src/domain/candidate-state-machine.ts',
+  'apps/api/src/domain/candidate-repository.ts',
+  'apps/api/src/domain/candidate-change-service.ts',
+  'apps/api/src/domain/candidate-preview-service.ts',
   'apps/api/src/api/index.ts',
   'apps/api/src/main.ts',
   'apps/api/tests/domain/operations.test.ts',
@@ -145,7 +151,16 @@ for (const relativePath of [
   'apps/api/tests/domain/graph-service.test.ts',
   'apps/api/tests/domain/snapshot-service.test.ts',
   'apps/api/tests/domain/prisma-domain-repository.test.ts',
+  'apps/api/tests/domain/candidate-operation-schema.test.ts',
+  'apps/api/tests/domain/candidate-state-machine.test.ts',
+  'apps/api/tests/domain/candidate-change-service.test.ts',
+  'apps/api/tests/domain/candidate-repository.test.ts',
+  'apps/api/tests/domain/candidate-preview-service.test.ts',
+  'apps/api/tests/domain/candidate-apply-service.test.ts',
+  'apps/api/tests/domain/candidate-state-transition-service.test.ts',
+  'apps/api/tests/domain/candidate-edit-operation-service.test.ts',
   'apps/api/tests/api/phase-1-manual-flow.test.ts',
+  'apps/api/tests/api/phase-2-candidate-flow.test.ts',
 ]) {
   requirePath(relativePath);
 }
@@ -174,20 +189,22 @@ const sharedTest = requirePath('packages/shared/tests/unit/metadata.test.ts');
 requireIncludes('shared smoke test', sharedTest, "describe('project metadata contract'");
 
 const prismaSchema = requirePath('apps/api/prisma/schema.prisma');
-for (const modelName of ['MindMap', 'Branch', 'Version', 'Node', 'TreeEdge', 'ChangeLog', 'Snapshot']) {
+for (const modelName of ['MindMap', 'Branch', 'Version', 'Node', 'TreeEdge', 'ChangeLog', 'Snapshot', 'CandidateChangeSet', 'CandidateOperation']) {
   requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, `model ${modelName}`);
 }
 requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'idempotencyKey');
 requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'currentVersionId');
 requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'contentHash');
+requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'supersededById');
+requireIncludes('apps/api/prisma/schema.prisma', prismaSchema, 'appliedChangeLogId');
 
 const phase1Api = requirePath('apps/api/src/api/index.ts');
-for (const routeFragment of ['createPhase1ApiHandler', 'createRootNode', 'editNode', 'moveNode']) {
+for (const routeFragment of ['createPhase1ApiHandler', 'createRootNode', 'editNode', 'moveNode', 'createCandidateChangeSet', 'previewCandidateChangeSet', 'applyCandidateChangeSet']) {
   requireIncludes('apps/api/src/api/index.ts', phase1Api, routeFragment);
 }
 
 const phase1Repository = requirePath('apps/api/src/domain/prisma-domain-repository.ts');
-for (const repositoryFragment of ['PrismaDomainRepository', 'compareAndSetBranchVersion', 'MANUAL_OPERATION_SOURCE']) {
+for (const repositoryFragment of ['PrismaDomainRepository', 'compareAndSetBranchVersion', 'MANUAL_OPERATION_SOURCE', 'CANDIDATE_OPERATION_SOURCE', 'applyCandidateOperations']) {
   requireIncludes('apps/api/src/domain/prisma-domain-repository.ts', phase1Repository, repositoryFragment);
 }
 
@@ -204,6 +221,7 @@ for (const command of [
   'scripts/check-quality-gate.mjs',
   'Phase 0 quality gate',
   'Phase 1 domain versioning',
+  'Phase 2 candidate change gate',
   'CandidateChangeSet',
   'AI Runtime',
   'document import',
@@ -253,5 +271,5 @@ if (failures.length > 0) {
 }
 
 const checkedFiles = sourceFiles.length;
-console.log(`Phase 0 + Phase 1 quality gate passed in mode "${mode}" (${checkedFiles} source/config files checked).`);
+console.log(`Phase 0 + Phase 1 + Phase 2 quality gate passed in mode "${mode}" (${checkedFiles} source/config files checked).`);
 console.log('Tool-backed scripts are configured; run pnpm install before invoking Vitest, ESLint, Prettier, or Playwright directly.');

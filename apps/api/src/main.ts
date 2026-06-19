@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { projectMetadata } from '@ai-mind-map/shared';
 import { apiBoundary, createPhase1ApiHandler, type Phase1ApiServices } from './api/index.js';
 import {
+  CandidateChangeService,
+  CandidatePreviewService,
   commitVersionedMutation,
   createMindMap,
   createRootNode,
@@ -34,6 +36,9 @@ export function createApiShell() {
 }
 
 export function createPhase1Services(repository: PrismaDomainRepository): Phase1ApiServices {
+  const candidateChangeService = new CandidateChangeService(repository);
+  const candidatePreviewService = new CandidatePreviewService(repository, repository);
+
   return {
     createMindMap: (input) => createMindMap(input, repository),
     createRootNode: (input) =>
@@ -46,6 +51,13 @@ export function createPhase1Services(repository: PrismaDomainRepository): Phase1
         repository,
         (mutationInput) => commitVersionedMutation(mutationInput, repository),
       ),
+    createCandidateChangeSet: (input) => candidateChangeService.createCandidateChangeSet(input),
+    getCandidateChangeSet: (id) => repository.getCandidateChangeSet(id),
+    previewCandidateChangeSet: (id) => candidatePreviewService.previewCandidateChangeSet(id),
+    applyCandidateChangeSet: (input) => candidateChangeService.applyCandidateChangeSet(input),
+    applyCandidateOperations: (input) => candidateChangeService.applyCandidateOperations(input),
+    rejectCandidateChangeSet: (id) => candidateChangeService.rejectCandidateChangeSet(id),
+    editCandidateOperation: (input) => candidateChangeService.editCandidateOperation(input),
   };
 }
 
